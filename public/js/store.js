@@ -82,6 +82,7 @@ async function firebaseApi() {
         if (d.id === uid()) state.me = p; else state.partner = p;
       });
       state.ready = true; emit();
+      if (state.me) refreshPushToken();
     }, onErr));
     const since = Date.now() - 3 * 3600e3;
     unsubs.push(fb.onSnapshot(
@@ -93,6 +94,28 @@ async function firebaseApi() {
       (qs) => { state.notifs = qs.docs.map((d) => ({ id: d.id, ...d.data() })); emit(); }, onErr));
   }
   function onErr(e) { console.error(e); state.error = e.message; emit(); }
+
+  // A ogni apertura (al massimo una volta ogni 12 ore) rinnova il token delle notifiche:
+  // il token di un telefono può cambiare o scadere, e senza rinnovo le push smettono di arrivare.
+  let refreshing = false;
+  async function refreshPushToken() {
+    const old = localStorage.getItem('coppia-push');
+    if (refreshing || !old || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const last = Number(localStorage.getItem('coppia-push-at') || 0);
+    if (Date.now() - last < 12 * 3600e3 && (state.me.tokens || []).includes(old)) return;
+    refreshing = true;
+    try {
+      if (!(await fb.isSupported())) return;
+      const reg = await navigator.serviceWorker.ready;
+      const token = await fb.getToken(fb.getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
+      if (!token) return;
+      await fb.updateDoc(profileRef(), { tokens: fb.arrayUnion(token) });
+      if (old !== token) await fb.updateDoc(profileRef(), { tokens: fb.arrayRemove(old) });
+      localStorage.setItem('coppia-push', token);
+      localStorage.setItem('coppia-push-at', String(Date.now()));
+    } catch (e) { console.warn('Rinnovo token notifiche non riuscito', e); } finally { refreshing = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me) refreshPushToken(); });
 
   let userUnsub = null;
   fb.onAuthStateChanged(auth, (user) => {
@@ -218,6 +241,7 @@ async function firebaseApi() {
       const token = await fb.getToken(fb.getMessaging(app), { vapidKey, serviceWorkerRegistration: reg });
       await fb.updateDoc(profileRef(), { tokens: fb.arrayUnion(token) });
       localStorage.setItem('coppia-push', token);
+      localStorage.setItem('coppia-push-at', String(Date.now()));
     },
   };
 }
