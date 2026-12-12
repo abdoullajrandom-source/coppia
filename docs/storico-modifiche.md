@@ -1,5 +1,8 @@
 # Storico modifiche
 
+## 2026-12-12 (correzione)
+- Notifiche: il token del telefono viene rinnovato a ogni apertura dell'app (al massimo ogni 12 ore), così le push non smettono di arrivare quando il token cambia o scade.
+
 ## 2026-10-11 (sera)
 - La nostra giornata: selettore "Insieme · Tu · Alma" per vedere le ore occupate di una sola persona; la scelta viene ricordata sul telefono.
 - Nuovi colori della giornata: ore occupate nel colore di chi è occupato (il colore scelto da ciascuno), a righe oblique con i due colori se siete occupati entrambi; ore libere insieme in grigio.
